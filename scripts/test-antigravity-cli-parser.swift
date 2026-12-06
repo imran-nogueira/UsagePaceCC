@@ -56,5 +56,11 @@ let oddUsage = try AntigravityCLIParser.parse(Data(odd.utf8))
 check(oddUsage.primary?.windowSeconds == nil, "fenêtre inconnue → durée nil")
 check(oddUsage.primary?.usagePercentage == 0, "fraction > 1 bornée à 0 % utilisé")
 
+// 5. Quota épuisé sérialisé sans `remaining_fraction` (omitempty) → 100 % utilisé, pas d'erreur.
+let empty = #"{"status":"SUCCESS","command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"window":"5h","reset_time":"2027-01-01T00:00:00Z"}]}]}}}"#
+let emptyUsage = try AntigravityCLIParser.parse(Data(empty.utf8))
+check(emptyUsage.primary?.usagePercentage == 100, "remaining_fraction absent → 100 % utilisé")
+check(emptyUsage.primary?.bucketId == "Gemini Models-5h", "id absent → identifiant de repli")
+
 print(failures == 0 ? "\nTous les tests passent." : "\n\(failures) échec(s).")
 exit(failures == 0 ? 0 : 1)

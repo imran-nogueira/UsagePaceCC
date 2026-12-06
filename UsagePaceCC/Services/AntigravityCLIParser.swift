@@ -62,12 +62,14 @@ nonisolated enum AntigravityCLIParser {
         let buckets: [Bucket]
     }
 
+    /// Champs facultatifs : `agy` omet les valeurs vides (ex. `description` sur un seau
+    /// inentamé) ; un `remaining_fraction` absent veut dire 0, c'est-à-dire quota épuisé.
     private struct Bucket: Decodable {
-        let id: String
-        let name: String
+        let id: String?
+        let name: String?
         let description: String?
         let window: String
-        let remainingFraction: Double
+        let remainingFraction: Double?
         let resetTime: String?
 
         enum CodingKeys: String, CodingKey {
@@ -121,12 +123,12 @@ nonisolated enum AntigravityCLIParser {
                 }
                 .map { _, bucket in
                     AntigravityUsageData.Bucket(
-                        bucketId: bucket.id,
+                        bucketId: bucket.id ?? "\(group.name)-\(bucket.window)",
                         groupDisplayName: group.name,
-                        bucketDisplayName: bucket.name,
+                        bucketDisplayName: bucket.name ?? bucket.window,
                         resetsAt: resetDate(bucket.resetTime),
                         windowSeconds: AntigravityWindow.seconds(for: bucket.window),
-                        remainingFraction: min(1, max(0, bucket.remainingFraction))
+                        remainingFraction: min(1, max(0, bucket.remainingFraction ?? 0))
                     )
                 }
         }
