@@ -126,18 +126,18 @@
 "settings.auth.antigravity_sign_in_close" = "Close";
 "settings.auth.antigravity_sign_in_window_title" = "Sign in to Antigravity";
 "settings.auth.antigravity_via_google" = "via Google sign-in";
-"settings.auth.antigravity_via_keychain" = "via Antigravity app";
+"settings.auth.antigravity_via_keychain" = "via the agy CLI";
 "settings.auth.antigravity_sign_out" = "Sign out";
-"settings.auth.antigravity_keychain_row_title" = "Use your Antigravity app sign-in";
-"settings.auth.antigravity_keychain_row_hint" = "Reads the account you're signed in to in Antigravity. Nothing is read or sent until you enable this.";
+"settings.auth.antigravity_keychain_row_title" = "Use the agy CLI";
+"settings.auth.antigravity_keychain_row_hint" = "Reads your quota with “agy usage --json”, using agy's existing sign-in. No password, no keychain. Nothing runs until you enable this option.";
 "settings.auth.antigravity_keychain_enable" = "Enable";
 "settings.auth.antigravity_keychain_connect" = "Connect";
-"settings.auth.antigravity_keychain_connecting" = "Connecting…";
+"settings.auth.antigravity_keychain_connecting" = "Reading quota…";
 "settings.auth.antigravity_keychain_not_connected" = "Not connected yet";
-"settings.auth.antigravity_keychain_connect_hint" = "macOS will ask for keychain permission. Choose Always Allow.";
+"settings.auth.antigravity_keychain_connect_hint" = "Click Connect to read the quota once.";
 "settings.auth.antigravity_keychain_disable" = "Disable";
 "settings.auth.antigravity_keychain_reconnect" = "Reconnect";
-"settings.auth.antigravity_keychain_reconnect_reason" = "Keychain access needs to be granted again. Click Reconnect, or use Google sign-in above instead.";
+"settings.auth.antigravity_keychain_reconnect_reason" = "agy returned no quota. Make sure it is signed in, then click Reconnect.";
 "settings.auth.antigravity_keychain_identity_changed_reason" = "The Antigravity sign-in in Keychain now points to a different Google account. Click Reconnect to use it, or use Google sign-in above instead.";
 "settings.auth.antigravity_source_preference_title" = "Preferred source";
 "settings.auth.antigravity_source_oauth" = "Google sign-in";
@@ -255,8 +255,8 @@
 "error.antigravity_keychain_malformed_popover" = "Antigravity keychain credential is malformed";
 "error.antigravity_no_access_token_popover" = "Antigravity credential has no access token";
 "error.antigravity_keychain_malformed_auth_tab" = "The Antigravity keychain credential could not be parsed.";
-"error.antigravity_keychain_not_connected_popover" = "Antigravity keychain not connected yet";
-"error.antigravity_keychain_not_connected_auth_tab" = "Antigravity keychain not connected yet. Click Connect to read it.";
+"error.antigravity_keychain_not_connected_popover" = "Antigravity: agy not queried yet";
+"error.antigravity_keychain_not_connected_auth_tab" = "agy has not been queried yet. Click Connect.";
 "error.antigravity_signin_cancelled_popover" = "Antigravity sign-in was cancelled";
 "error.antigravity_signin_already_in_progress_popover" = "Antigravity sign-in is already in progress";
 "error.antigravity_loopback_failed_popover" = "Antigravity sign-in couldn't start. Please try again.";
@@ -350,10 +350,10 @@
 "codex_primary_limit_short" = "5h";
 "codex_secondary_limit_short" = "7d";
 "codex_limit_neutral_short" = "Codex";
-"antigravity_primary_limit" = "Antigravity · Gemini";
-"antigravity_secondary_limit" = "Antigravity · 3P Models";
-"antigravity_primary_limit_short" = "Gemini";
-"antigravity_secondary_limit_short" = "3P";
+"antigravity_primary_limit" = "Antigravity · Gemini 5h";
+"antigravity_secondary_limit" = "Antigravity · Gemini 7d";
+"antigravity_primary_limit_short" = "5h";
+"antigravity_secondary_limit_short" = "7d";
 "antigravity_limit_neutral" = "Antigravity Limit";
 
 // MARK: - Detail Row Labels

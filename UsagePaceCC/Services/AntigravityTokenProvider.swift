@@ -78,11 +78,9 @@ nonisolated final class AntigravityTokenProvider: @unchecked Sendable {
 
     /// 是否已经有一份可用的 Keychain 内存凭据——供 `UserSettings`/`AuthSettingsView` 判断
     /// 是否需要展示 Connect/Reconnect 而不是发起一次静默拉取。
-    var hasKeychainCredential: Bool {
-        cacheLock.lock()
-        defer { cacheLock.unlock() }
-        return keychainCredential != nil
-    }
+    /// Source CLI (`agy usage`) : aucune donnée d'identification n'est gardée en mémoire,
+    /// la session est celle d'`agy`. La source est donc toujours prête à être interrogée.
+    var hasKeychainCredential: Bool { true }
 
     /// `.oauth` 账户的 refresh token 读取钩子；绑定到 `KeychainManager` / `Account.sessionKey`。
     /// nil 表示尚未接入持久化（此阶段允许，调用会得到 `.secretsUnavailable`）。
@@ -124,21 +122,11 @@ nonisolated final class AntigravityTokenProvider: @unchecked Sendable {
     /// 成功后把凭据整份缓存进内存（`keychainCredential`），供后续 `accessToken(source: .keychain, ...)`
     /// 调用直接复用/按其刷新 access token，不再触碰钥匙串——这是用户在本次启动内唯一需要点
     /// Connect 的一次。
+    /// Bouton « Connecter » : vérifie que `agy usage --json` répond, sans jamais lire le
+    /// trousseau d'Antigravity.
     func connectKeychain(completion: @escaping (Result<Void, Error>) -> Void) {
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self = self else { return }
-            do {
-                let credential = try AntigravityCredentialStore.read()
-                self.cacheLock.lock()
-                self.keychainCredential = credential
-                self.cacheLock.unlock()
-                if !credential.needsRefresh, let expiry = credential.expiry {
-                    self.store(credential.accessToken, expiry: expiry, for: .keychain)
-                }
-                DispatchQueue.main.async { completion(.success(())) }
-            } catch {
-                DispatchQueue.main.async { completion(.failure(error)) }
-            }
+        AntigravityCLIRunner.fetchUsage { result in
+            completion(result.map { _ in () })
         }
     }
 
@@ -204,32 +192,10 @@ nonisolated final class AntigravityTokenProvider: @unchecked Sendable {
     ///   `fetchUsage`）——本方法会再拿一次 `.keychain` 的 access_token（命中内存缓存时不重复
     ///   触发 ACL 弹窗，缓存未命中时走与 `fetchUsage` 完全相同的刷新路径），然后打一次
     ///   tokeninfo 端点，不额外读取 Keychain 数据。
+    /// `agy usage` ne renvoie pas l'adresse du compte : l'identité n'est pas résolue
+    /// (pas d'appel réseau, pas de jeton). L'app garde le libellé « Antigravity ».
     func resolveKeychainIdentity(completion: @escaping (Result<(email: String?, sub: String?), Error>) -> Void) {
-        guard let client = oauthClient else {
-            DispatchQueue.main.async { completion(.failure(AntigravityAuthError.secretsUnavailable)) }
-            return
-        }
-        accessToken(source: .keychain, accountId: nil) { result in
-            switch result {
-            case .failure(let error):
-                // `accessToken` 的 completion 本身恒在主线程交付（见类型文档），这里仍显式跳一次
-                // `DispatchQueue.main.async`——不是因为不这样做会有线程问题，而是让这个失败分支
-                // 在写法上和下面 `tokenInfo` 的两个出口（:133-140）保持同一种"看得出来"的一致性，
-                // 不依赖读者去反查 `accessToken` 内部每条路径是否都走了 `deliverOnMain`。
-                DispatchQueue.main.async { completion(.failure(error)) }
-            case .success(let token):
-                client.tokenInfo(accessToken: token) { infoResult in
-                    DispatchQueue.main.async {
-                        switch infoResult {
-                        case .success(let info):
-                            completion(.success((email: info.email, sub: info.sub)))
-                        case .failure(let error):
-                            completion(.failure(error))
-                        }
-                    }
-                }
-            }
-        }
+        DispatchQueue.main.async { completion(.failure(AntigravityCLIError.unexpectedFormat("identité indisponible via agy"))) }
     }
 
     // MARK: - Private — Cache

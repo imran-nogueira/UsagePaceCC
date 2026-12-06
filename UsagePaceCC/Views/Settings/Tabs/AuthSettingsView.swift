@@ -78,9 +78,9 @@ struct AuthSettingsView: View {
                     // Antigravity 区块：整节仅在 OAuth secrets 资源存在时渲染——`AntigravityOAuth.plist`
                     // 缺失时整节隐藏。clean clone / CI / 没跑过提取脚本的 fork 上，
                     // "Antigravity" 这个词不应出现在界面里。
-                    if AntigravityOAuthSecrets.isConfigured {
-                        antigravitySection
-                    }
+                    // Source CLI (`agy usage`) : la section s'affiche toujours ; seule la connexion
+                    // Google (OAuth) reste masquée sans `AntigravityOAuth.plist`.
+                    antigravitySection
 
                     // 说明卡片
                     howToCard
@@ -919,11 +919,19 @@ struct AuthSettingsView: View {
             hint: ""
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                antigravitySignInRow
+                if AntigravityOAuthSecrets.isConfigured {
+                    antigravitySignInRow
+                }
 
                 if settings.antigravityKeychainDetected {
-                    Divider().padding(.vertical, 2)
+                    if AntigravityOAuthSecrets.isConfigured {
+                        Divider().padding(.vertical, 2)
+                    }
                     antigravityKeychainSourceRow
+                } else {
+                    Text("agy introuvable : installez la CLI Antigravity pour suivre votre quota.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
 
                 if settings.hasAntigravityOAuthAccounts && settings.hasAntigravityKeychainSource {
@@ -1054,14 +1062,18 @@ struct AuthSettingsView: View {
 
     /// 钥匙串账户是否已经解析出真实身份（占位名 "Antigravity" 被替换为邮箱）。
     private var antigravityKeychainResolved: Bool {
-        guard let account = settings.antigravityKeychainAccount else { return false }
-        return account.organizationName != "Antigravity"
+        // Source CLI : `agy usage` ne donne pas l'adresse du compte ; le pseudo-compte existe
+        // dès que la source est activée et `agy` installé, ce qui suffit à la dire connectée.
+        settings.antigravityKeychainAccount != nil
     }
 
     /// 钥匙串来源当前是否处于"访问被拒绝，需要 Reconnect"的错误态——这里不可区分"用户点了拒绝"
     /// 与"系统出于其它原因阻止了交互"，文案（`antigravityKeychainReconnectReason`）也不应该断言
     /// 一个我们其实并不知道的具体原因。
     private var antigravityKeychainAccessDenied: Bool {
+        // Source CLI : toute erreur d'`agy` (absent, déconnecté, code d'erreur, format) appelle
+        // l'état « Reconnecter », qui l'emporte sur l'affichage « connecté ».
+        if settings.antigravityError?.underlying is AntigravityCLIError { return true }
         guard let authError = settings.antigravityError?.underlying as? AntigravityAuthError else { return false }
         switch authError {
         case .keychainAccessDenied, .keychainEntitlementMissing:
@@ -1096,6 +1108,9 @@ struct AuthSettingsView: View {
         }
         // 访问被拒绝时，状态行必须说明*原因*，不能复述按钮自己的文案（"Reconnect Reconnect"
         // 读起来像没写完）——原因文案就是 `antigravityKeychainReconnectReason`。
+        if let cliError = settings.antigravityError?.underlying as? AntigravityCLIError {
+            return cliError.errorDescription ?? L.SettingsAuth.antigravityKeychainReconnectReason
+        }
         if antigravityKeychainAccessDenied {
             return L.SettingsAuth.antigravityKeychainReconnectReason
         }

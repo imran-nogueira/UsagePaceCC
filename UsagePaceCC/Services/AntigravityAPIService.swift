@@ -38,6 +38,9 @@ nonisolated final class AntigravityAPIService: @unchecked Sendable {
 
     /// 最小拉取间隔 300s，**按账户各自计时**；`force == true`（用户手动刷新）时绕过
     private static let minimumFetchInterval: TimeInterval = 300
+    /// Source CLI : `agy usage` est local et ne compte pas dans un quota d'API, on peut le
+    /// relancer chaque minute (rythme du mode actif) sans abuser.
+    private static let minimumCLIFetchInterval: TimeInterval = 60
 
     private let session: URLSession
     let tokenProvider: AntigravityTokenProvider
@@ -95,12 +98,22 @@ nonisolated final class AntigravityAPIService: @unchecked Sendable {
             throttleKey = .oauth(accountId)
         }
 
-        if !force, let lastFetch = lastFetch(for: throttleKey), Date().timeIntervalSince(lastFetch) < Self.minimumFetchInterval {
+        let interval = source == .keychain ? Self.minimumCLIFetchInterval : Self.minimumFetchInterval
+        if !force, let lastFetch = lastFetch(for: throttleKey), Date().timeIntervalSince(lastFetch) < interval {
             Logger.api.debug("Antigravity: 300s 节流内跳过请求")
             // 本地节流跳过用专门的 `AntigravityFetchSkipped`，绝不能和服务端真实 429
             // （下面 `case 429` 分支的 `UsageError.rateLimited`）混用同一个 case——否则调用方
             // 无法区分二者，会把持续的服务端限流也当成节流静默吞掉。
             DispatchQueue.main.async { completion(.failure(AntigravityFetchSkipped.clientThrottled)) }
+            return
+        }
+
+        // Source CLI : le quota vient de `agy usage --json`, pas de l'API Google.
+        if source == .keychain {
+            AntigravityCLIRunner.fetchUsage { [weak self] result in
+                if case .success = result { self?.markFetchSucceeded(for: throttleKey) }
+                completion(result)
+            }
             return
         }
 
