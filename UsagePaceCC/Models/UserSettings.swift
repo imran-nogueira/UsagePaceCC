@@ -1333,6 +1333,7 @@ class UserSettings: ObservableObject {
             guard antigravityKeychainDetected else { return }
             antigravityKeychainAccountChanged = false
             antigravityKeychainEnabled = true
+            antigravityKeychainConnected = true
             syncAntigravityKeychainAccountVisibility()
             if hasValidAntigravityCredentials {
                 ensureDefaultAntigravityDisplayTypesForCustomMode()
@@ -1363,7 +1364,13 @@ class UserSettings: ObservableObject {
     @discardableResult
     func refreshAntigravityKeychainState() -> Bool {
         let wasConfigured = hasAntigravityKeychainSource
-        antigravityKeychainDetected = AntigravityCredentialStore.isPresent
+        // Source CLI : « détecté » = l'exécutable `agy` est installé. Aucune lecture du trousseau.
+        antigravityKeychainDetected = AntigravityCLIRunner.locateExecutable() != nil
+        // `agy usage` ne demande aucun geste de l'utilisateur (pas de boîte de dialogue du
+        // trousseau) : la source activée est connectée d'office à chaque lancement.
+        if antigravityKeychainDetected && antigravityKeychainEnabled {
+            antigravityKeychainConnected = true
+        }
 
         if !antigravityKeychainDetected && antigravityKeychainEnabled {
             antigravityKeychainEnabled = false

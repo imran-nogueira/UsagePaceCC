@@ -37,7 +37,7 @@ nonisolated final class AntigravityAPIService: @unchecked Sendable {
     private static let userAgent = "antigravity-cli/1.1.27"
 
     /// 最小拉取间隔 300s，**按账户各自计时**；`force == true`（用户手动刷新）时绕过
-    private static let minimumFetchInterval: TimeInterval = 300
+    private static let minimumFetchInterval: TimeInterval = 60
 
     private let session: URLSession
     let tokenProvider: AntigravityTokenProvider
@@ -101,6 +101,15 @@ nonisolated final class AntigravityAPIService: @unchecked Sendable {
             // （下面 `case 429` 分支的 `UsageError.rateLimited`）混用同一个 case——否则调用方
             // 无法区分二者，会把持续的服务端限流也当成节流静默吞掉。
             DispatchQueue.main.async { completion(.failure(AntigravityFetchSkipped.clientThrottled)) }
+            return
+        }
+
+        // Source CLI : le quota vient de `agy usage --json`, pas de l'API Google.
+        if source == .keychain {
+            AntigravityCLIRunner.fetchUsage { [weak self] result in
+                if case .success = result { self?.markFetchSucceeded(for: throttleKey) }
+                completion(result)
+            }
             return
         }
 

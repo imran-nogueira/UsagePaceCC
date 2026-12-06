@@ -60,6 +60,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         //   打断成 `URLError.cancelled`，启动瞬间闪一行错误。这里先探测，让冷启动只发一次请求。
         //   （`DataRefreshManager.isSyncingCodexCLIState` 只覆盖 `fetchUsage()` 内部的同步，管不到这里。）
         settings.refreshCodexCLIState()
+        // Même raison pour la source CLI Antigravity : sans cette détection au démarrage, une
+        // configuration « Antigravity seul » se croit sans identifiants, ouvre l'écran d'accueil et
+        // ne démarre jamais l'actualisation. La détection ne fait que chercher l'exécutable `agy`.
+        settings.refreshAntigravityKeychainState()
 
         menuBarManager = MenuBarManager()
 
