@@ -1071,6 +1071,9 @@ struct AuthSettingsView: View {
     /// 与"系统出于其它原因阻止了交互"，文案（`antigravityKeychainReconnectReason`）也不应该断言
     /// 一个我们其实并不知道的具体原因。
     private var antigravityKeychainAccessDenied: Bool {
+        // Source CLI : toute erreur d'`agy` (absent, déconnecté, code d'erreur, format) appelle
+        // l'état « Reconnecter », qui l'emporte sur l'affichage « connecté ».
+        if settings.antigravityError?.underlying is AntigravityCLIError { return true }
         guard let authError = settings.antigravityError?.underlying as? AntigravityAuthError else { return false }
         switch authError {
         case .keychainAccessDenied, .keychainEntitlementMissing:
@@ -1105,6 +1108,9 @@ struct AuthSettingsView: View {
         }
         // 访问被拒绝时，状态行必须说明*原因*，不能复述按钮自己的文案（"Reconnect Reconnect"
         // 读起来像没写完）——原因文案就是 `antigravityKeychainReconnectReason`。
+        if let cliError = settings.antigravityError?.underlying as? AntigravityCLIError {
+            return cliError.errorDescription ?? L.SettingsAuth.antigravityKeychainReconnectReason
+        }
         if antigravityKeychainAccessDenied {
             return L.SettingsAuth.antigravityKeychainReconnectReason
         }
