@@ -113,7 +113,30 @@ enum PopoverLayout {
         return rows
     }
 
-    // MARK: - Account-driven legend rows 
+    // MARK: - Vue anneau Antigravity (façon Usage4Claude)
+
+    /// Snapshot à afficher en grand double anneau à la place du graphe, ou nil pour garder le graphe.
+    /// Seulement quand Antigravity est le seul fournisseur configuré, avec un seul compte qui a des
+    /// données : les lignes rendues (une par fenêtre présente et active) sont alors exactement celles
+    /// que compte `legendItems`, donc `rowCount` et la hauteur du popover ne changent pas.
+    static func antigravityRingSnapshot(
+        usageData: UsageData?,
+        codexUsageData: CodexUsageData?,
+        errorMessage: String?,
+        codexErrorMessage: String?,
+        antigravitySnapshots: [AccountUsageSnapshot]
+    ) -> AccountUsageSnapshot? {
+        let settings = UserSettings.shared
+        guard usageData == nil, codexUsageData == nil, errorMessage == nil, codexErrorMessage == nil,
+              !settings.hasValidCredentials, !settings.hasValidCodexCredentials,
+              antigravitySnapshots.count == 1,
+              let snapshot = antigravitySnapshots.first,
+              snapshot.fiveHour != nil || snapshot.sevenDay != nil
+        else { return nil }
+        return snapshot
+    }
+
+    // MARK: - Account-driven legend rows
 
     /// `LimitType`s now rendered via the account-driven path (`legendItems`/`ResolvedPoint` with
     /// `accountId`/`markerStyle`) instead of the legacy single-account `usageData`/`codexUsageData`

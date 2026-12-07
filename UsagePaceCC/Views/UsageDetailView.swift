@@ -320,6 +320,69 @@ struct UsageDetailView: View {
         .padding(.horizontal, 14)
     }
 
+    /// Snapshot affiché en grand anneau (Antigravity seul, un compte), sinon nil → graphe habituel.
+    private var antigravityRingSnapshot: AccountUsageSnapshot? {
+        PopoverLayout.antigravityRingSnapshot(
+            usageData: usageData,
+            codexUsageData: codexUsageData,
+            errorMessage: errorMessage,
+            codexErrorMessage: codexErrorMessage,
+            antigravitySnapshots: antigravitySnapshots
+        )
+    }
+
+    /// Affichage Usage4Claude pour Antigravity : grand double anneau (5 h dedans, 7 j dehors,
+    /// pourcentage 5 h au centre) puis les lignes « Limite 5 h / Limite 7 j » de Claude, avec
+    /// anneau chiffré vert / violet et « Auj. 12:00 ». Un clic sur les lignes bascule vers le
+    /// temps restant, un clic sur l'anneau rafraîchit, comme le graphe.
+    @ViewBuilder
+    private func antigravityRingContent(_ snapshot: AccountUsageSnapshot) -> some View {
+        let types = UserSettings.shared.getActiveDisplayTypes(
+            usageData: usageData,
+            codexUsageData: codexUsageData,
+            hasAntigravityPrimary: hasAntigravityPrimary,
+            hasAntigravitySecondary: hasAntigravitySecondary
+        )
+        let fiveHour = types.contains(.antigravityPrimary) ? snapshot.fiveHour : nil
+        let sevenDay = types.contains(.antigravitySecondary) ? snapshot.sevenDay : nil
+        // Les lignes Claude lisent un `UsageData` : on y range les deux fenêtres Antigravity.
+        let rowData = UsageData(
+            fiveHour: fiveHour.map { UsageData.LimitData(percentage: $0.percentage, resetsAt: $0.resetsAt) },
+            sevenDay: sevenDay.map { UsageData.LimitData(percentage: $0.percentage, resetsAt: $0.resetsAt) },
+            opus: nil,
+            sonnet: nil,
+            extraUsage: nil
+        )
+
+        UsageRingSummaryView(
+            fiveHourPercentage: fiveHour?.percentage,
+            sevenDayPercentage: sevenDay?.percentage
+        )
+        .frame(height: 114)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if refreshState.canRefresh && !refreshState.isRefreshing {
+                onMenuAction?(.refresh)
+            }
+        }
+
+        VStack(spacing: 5) {
+            if fiveHour != nil {
+                UnifiedLimitRow(type: .fiveHour, data: rowData, showRemainingMode: showRemainingMode)
+            }
+            if sevenDay != nil {
+                UnifiedLimitRow(type: .sevenDay, data: rowData, showRemainingMode: showRemainingMode)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.easeInOut(duration: 0.2)) { showRemainingMode.toggle() }
+            savedRemainingMode = showRemainingMode
+        }
+        .padding(.horizontal, 14)
+    }
+
     /// 单列主体内容：Claude 报错时整页替换（不变）；只要任一 Provider 有数据或报错
     /// 就展示 图 + legend + Codex/Antigravity 错误行；三边都还没有任何数据/错误时展示通用 loading。
     @ViewBuilder
@@ -329,8 +392,12 @@ struct UsageDetailView: View {
         } else if usageData != nil || codexUsageData != nil || codexErrorMessage != nil
                     || !antigravitySnapshots.isEmpty || antigravityErrorMessage != nil {
             VStack(spacing: 15) {
-                usageGraphArea()
-                legendSection
+                if let ringSnapshot = antigravityRingSnapshot {
+                    antigravityRingContent(ringSnapshot)
+                } else {
+                    usageGraphArea()
+                    legendSection
+                }
                 codexErrorRow
                 antigravityErrorRow
             }
