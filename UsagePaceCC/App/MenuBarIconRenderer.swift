@@ -64,12 +64,10 @@ class MenuBarIconRenderer {
         let hasCodex = codexUsageData != nil
         // 自定义模式下的 0% 占位快照会在这里被注入；`hasAntigravity` 必须建立在占位注入之后，
         // 否则「刚添加账户、尚未拉到数据」这一帧会被误判为「未配置」，图标短暂消失。
-        // Antigravity 与 Claude 一样是多账户：字形从**全部**账户快照里按紧迫度选出最多 2 个
-        // （`createAccountGlyphIcons` → `topUrgentAccounts`），不再只看
-        // `settings.currentAntigravityAccountId` 选中的那一个——选中账户完全可能是一个
-        // 永远不会被拉取的来源（例如未连接的 Keychain 伪账户，见
-        // `DataRefreshManager.antigravityAccountsToFetch`），那样菜单栏会整组消失，
-        // 而弹窗里其它账户的数据却好端端地显示着。
+        // Antigravity peut avoir plusieurs comptes : `buildAntigravityIcons` prend chaque fenêtre
+        // sur le compte courant s'il l'a, sinon sur le premier compte qui l'a. Le compte courant
+        // peut être une source jamais interrogée (voir `DataRefreshManager.antigravityAccountsToFetch`) :
+        // on ne doit pas faire disparaître le groupe alors que d'autres comptes ont des données.
         let antigravityRenderSnapshots = antigravityGlyphSnapshots(from: antigravitySnapshots)
         let hasAntigravity = !antigravityRenderSnapshots.isEmpty
 
@@ -329,16 +327,47 @@ class MenuBarIconRenderer {
         UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC") ?? UUID()
     }
 
-    /// 构建 Antigravity 指标图标列表。
-    /// - Note: 与 `buildCodexIcons` 不同——Antigravity 没有额度/信用等价物
-    /// （`retrieveUserQuotaSummary` 的响应里没有这个字段），所以这里只有一段：
-    /// 外圈进度环 + 内圈饼形扇区，走与 Claude/Codex 相同的账户组合图标机制
-    /// （`createAccountGlyphIcons`）。
+    /// Construit les icônes Antigravity : deux anneaux séparés avec le pourcentage au centre
+    /// (5 h en trait plein, 7 j en pointillé), à la manière de Usage4Claude.
+    /// - Note: pas de glyphe de compte fusionné ici (`createAccountGlyphIcons`) : il n'affiche
+    ///   aucun chiffre. Chaque fenêtre est prise sur le compte courant s'il l'a, sinon sur le
+    ///   premier compte qui l'a, pour rester cohérent avec `hasAntigravityPrimary/Secondary`.
     private func buildAntigravityIcons(snapshots: [AccountUsageSnapshot], types: [LimitType], isMonochrome: Bool, button: NSStatusBarButton?) -> [NSImage] {
         let showPrimary = types.contains(.antigravityPrimary)
         let showSecondary = types.contains(.antigravitySecondary)
         guard showPrimary || showSecondary else { return [] }
-        return createAccountGlyphIcons(from: snapshots, showFiveHour: showPrimary, showSevenDay: showSecondary, button: button, isMonochrome: isMonochrome)
+
+        // Affichage « Usage4Claude » : deux anneaux séparés avec le pourcentage au centre,
+        // 5 h en trait plein (couleurs 5 h de Claude), 7 j en pointillé (couleurs 7 j de Claude),
+        // au lieu du glyphe de compte fusionné (anneau + secteur) sans chiffres.
+        // Compte courant d'abord, puis les autres : une fenêtre absente du compte courant
+        // (snapshot en erreur) est prise sur le premier compte qui l'a.
+        let currentId = settings.currentAntigravityAccount?.id
+        let ordered = snapshots.filter { $0.accountId == currentId } + snapshots.filter { $0.accountId != currentId }
+        let fiveHourWindow = ordered.lazy.compactMap(\.fiveHour).first
+        let sevenDayWindow = ordered.lazy.compactMap(\.sevenDay).first
+
+        let removeBackground = settings.iconStyleMode == .colorTranslucent
+        let size = NSSize(width: metricIconSize, height: metricIconSize)
+        var icons: [NSImage] = []
+
+        func ring(_ percentage: Double, sevenDayStyle: Bool) -> NSImage {
+            if isMonochrome {
+                return createCircleTemplateImage(percentage: percentage, size: size, useSevenDayStyle: sevenDayStyle, button: button, removeBackground: removeBackground)
+            }
+            let color = sevenDayStyle
+                ? UsageColorScheme.sevenDayColorAdaptive(percentage, for: button)
+                : UsageColorScheme.fiveHourColorAdaptive(percentage, for: button)
+            return createCircleImage(percentage: percentage, size: size, colorOverride: color, useDashedStyle: sevenDayStyle, button: button, removeBackground: removeBackground)
+        }
+
+        if showPrimary, let fiveHour = fiveHourWindow {
+            icons.append(ring(fiveHour.percentage, sevenDayStyle: false))
+        }
+        if showSecondary, let sevenDay = sevenDayWindow {
+            icons.append(ring(sevenDay.percentage, sevenDayStyle: true))
+        }
+        return icons
     }
 
     /// 把 Antigravity 多账户快照转成菜单栏字形所需的数组。
@@ -424,7 +453,10 @@ class MenuBarIconRenderer {
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.alignment = .center
 
-        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black, .paragraphStyle: paragraphStyle]
+        // Sans fond blanc, un chiffre noir disparaît sur la barre de menus sombre :
+        // on suit alors l'apparence de la barre (blanc en sombre, noir en clair).
+        let textColor: NSColor = (removeBackground && UsageColorScheme.isDarkMode(for: button)) ? .white : .black
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: textColor, .paragraphStyle: paragraphStyle]
         let textSize = text.size(withAttributes: attrs)
         let textOrigin = NSPoint(x: center.x - textSize.width / 2, y: center.y - textSize.height / 2)
         text.draw(at: textOrigin, withAttributes: attrs)

@@ -113,7 +113,37 @@ enum PopoverLayout {
         return rows
     }
 
-    // MARK: - Account-driven legend rows 
+    // MARK: - Vue anneau Antigravity (façon Usage4Claude)
+
+    /// Snapshot à afficher en grand double anneau à la place du graphe, ou nil pour garder le graphe.
+    /// Seulement quand Antigravity est le seul fournisseur configuré, avec un seul compte qui a des
+    /// données : les lignes rendues (une par fenêtre présente et active) sont alors exactement celles
+    /// que compte `legendItems`, donc `rowCount` et la hauteur du popover ne changent pas.
+    static func antigravityRingSnapshot(
+        usageData: UsageData?,
+        codexUsageData: CodexUsageData?,
+        errorMessage: String?,
+        codexErrorMessage: String?,
+        claudeSnapshots: [AccountUsageSnapshot],
+        antigravitySnapshots: [AccountUsageSnapshot],
+        activeDisplayTypes: [LimitType]
+    ) -> AccountUsageSnapshot? {
+        let settings = UserSettings.shared
+        // Aucune ligne Claude ne doit être comptée par `legendItems` (même d'un autre compte Claude),
+        // sinon `rowCount` réserverait de la place que la vue anneau ne remplit pas.
+        let hasClaudeRows = claudeSnapshots.contains { $0.fiveHour != nil || $0.sevenDay != nil }
+        guard usageData == nil, codexUsageData == nil, errorMessage == nil, codexErrorMessage == nil,
+              !settings.hasValidCredentials, !settings.hasValidCodexCredentials, !hasClaudeRows,
+              antigravitySnapshots.count == 1,
+              let snapshot = antigravitySnapshots.first
+        else { return nil }
+        // Au moins une fenêtre présente ET cochée : sinon un anneau vide « 0 % » serait trompeur.
+        let showsFiveHour = snapshot.fiveHour != nil && activeDisplayTypes.contains(.antigravityPrimary)
+        let showsSevenDay = snapshot.sevenDay != nil && activeDisplayTypes.contains(.antigravitySecondary)
+        return (showsFiveHour || showsSevenDay) ? snapshot : nil
+    }
+
+    // MARK: - Account-driven legend rows
 
     /// `LimitType`s now rendered via the account-driven path (`legendItems`/`ResolvedPoint` with
     /// `accountId`/`markerStyle`) instead of the legacy single-account `usageData`/`codexUsageData`
