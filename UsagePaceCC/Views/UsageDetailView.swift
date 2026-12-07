@@ -327,7 +327,14 @@ struct UsageDetailView: View {
             codexUsageData: codexUsageData,
             errorMessage: errorMessage,
             codexErrorMessage: codexErrorMessage,
-            antigravitySnapshots: antigravitySnapshots
+            claudeSnapshots: claudeSnapshots,
+            antigravitySnapshots: antigravitySnapshots,
+            activeDisplayTypes: UserSettings.shared.getActiveDisplayTypes(
+                usageData: usageData,
+                codexUsageData: codexUsageData,
+                hasAntigravityPrimary: hasAntigravityPrimary,
+                hasAntigravitySecondary: hasAntigravitySecondary
+            )
         )
     }
 

@@ -124,16 +124,23 @@ enum PopoverLayout {
         codexUsageData: CodexUsageData?,
         errorMessage: String?,
         codexErrorMessage: String?,
-        antigravitySnapshots: [AccountUsageSnapshot]
+        claudeSnapshots: [AccountUsageSnapshot],
+        antigravitySnapshots: [AccountUsageSnapshot],
+        activeDisplayTypes: [LimitType]
     ) -> AccountUsageSnapshot? {
         let settings = UserSettings.shared
+        // Aucune ligne Claude ne doit être comptée par `legendItems` (même d'un autre compte Claude),
+        // sinon `rowCount` réserverait de la place que la vue anneau ne remplit pas.
+        let hasClaudeRows = claudeSnapshots.contains { $0.fiveHour != nil || $0.sevenDay != nil }
         guard usageData == nil, codexUsageData == nil, errorMessage == nil, codexErrorMessage == nil,
-              !settings.hasValidCredentials, !settings.hasValidCodexCredentials,
+              !settings.hasValidCredentials, !settings.hasValidCodexCredentials, !hasClaudeRows,
               antigravitySnapshots.count == 1,
-              let snapshot = antigravitySnapshots.first,
-              snapshot.fiveHour != nil || snapshot.sevenDay != nil
+              let snapshot = antigravitySnapshots.first
         else { return nil }
-        return snapshot
+        // Au moins une fenêtre présente ET cochée : sinon un anneau vide « 0 % » serait trompeur.
+        let showsFiveHour = snapshot.fiveHour != nil && activeDisplayTypes.contains(.antigravityPrimary)
+        let showsSevenDay = snapshot.sevenDay != nil && activeDisplayTypes.contains(.antigravitySecondary)
+        return (showsFiveHour || showsSevenDay) ? snapshot : nil
     }
 
     // MARK: - Account-driven legend rows

@@ -21,7 +21,13 @@ struct UsageRingSummaryView: View {
 
     /// Le centre affiche la fenêtre 5 h, comme Usage4Claude ; à défaut, la 7 j.
     private var centerPercentage: Double {
-        fiveHourPercentage ?? sevenDayPercentage ?? 0
+        Self.sanitized(fiveHourPercentage ?? sevenDayPercentage) ?? 0
+    }
+
+    /// Écarte NaN / infini et borne à 999 (évite un `Int(...)` qui plante et un `trim` indéfini).
+    private static func sanitized(_ value: Double?) -> Double? {
+        guard let value, value.isFinite else { return nil }
+        return min(max(value, 0), 999)
     }
 
     var body: some View {
@@ -42,7 +48,7 @@ struct UsageRingSummaryView: View {
             )
 
             VStack(spacing: 2) {
-                Text("\(Int(centerPercentage.isFinite ? centerPercentage : 0))%")
+                Text("\(Int(centerPercentage))%")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
                 Text(L.Usage.used)
@@ -55,11 +61,12 @@ struct UsageRingSummaryView: View {
 
     @ViewBuilder
     private func ring(percentage: Double?, color: Color, lineWidth: CGFloat, inset: CGFloat) -> some View {
-        let progress = min(max((percentage ?? 0) / 100, 0), 1)
+        let progress = min((Self.sanitized(percentage) ?? 0) / 100, 1)
         ZStack {
             Circle()
                 .stroke(Color.secondary.opacity(0.18), lineWidth: lineWidth)
-            if percentage != nil {
+            // À 0 %, un trim vide avec bout arrondi dessinerait un point : on n'affiche rien.
+            if progress > 0 {
                 Circle()
                     .trim(from: 0, to: progress)
                     .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
